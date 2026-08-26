@@ -14,7 +14,11 @@ def profile_csv(
     original_file_name: str,
     max_missing_percentage: float = DEFAULT_MAX_MISSING_PERCENTAGE,
     max_duplicate_percentage: float = DEFAULT_MAX_DUPLICATE_PERCENTAGE,
+    minimum_sample_size: int | None = None,
 ) -> DatasetProfile:
+    if minimum_sample_size is not None and minimum_sample_size < 1:
+        raise ValueError("minimum_sample_size must be at least 1 when configured.")
+
     frame = pd.read_csv(path)
     row_count = len(frame)
     duplicate_count = int(frame.duplicated().sum())
@@ -65,6 +69,22 @@ def profile_csv(
             ),
         )
     )
+
+    if minimum_sample_size is not None:
+        sample_size_passed = row_count >= minimum_sample_size
+        findings.append(
+            ValidationFinding(
+                rule="minimum_sample_size",
+                passed=sample_size_passed,
+                observed=float(row_count),
+                threshold=float(minimum_sample_size),
+                message=(
+                    "Dataset meets the configured minimum sample size."
+                    if sample_size_passed
+                    else "Dataset is below the configured minimum sample size."
+                ),
+            )
+        )
 
     return DatasetProfile(
         file_name=original_file_name,
